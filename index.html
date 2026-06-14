@@ -1,0 +1,523 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Dinic's Algorithm Visualizer</title>
+    <script src="https://cdn.tailwindcss.com"></script>
+    <script type="text/javascript" src="https://unpkg.com/vis-network/standalone/umd/vis-network.min.js"></script>
+    <style>
+        .code-line { transition: background-color 0.2s, border-left 0.2s; padding-left: 10px; border-left: 4px solid transparent; }
+        .highlight { background-color: rgba(37, 99, 235, 0.3); border-left: 4px solid #3b82f6; }
+        #mynetwork { outline: none; }
+    </style>
+</head>
+<body class="bg-gray-950 text-gray-200 h-screen flex flex-col font-sans">
+    
+    <header class="bg-gray-900 border-b border-gray-800 p-4 flex justify-between items-center shadow-md">
+        <h1 class="text-xl font-bold text-blue-400">Dinic's Algorithm Visualizer</h1>
+        <div class="text-sm text-gray-400">Step-by-step Execution</div>
+    </header>
+
+    <main class="flex-1 flex overflow-hidden">
+        
+        <div class="w-1/2 p-4 flex flex-col gap-4 border-r border-gray-800 bg-gray-900">
+            <div class="flex flex-col gap-2">
+                <label class="text-xs font-semibold text-gray-400 uppercase tracking-wider">CP Input (N M, then M lines of U V W)</label>
+                <textarea id="cp-input" class="bg-gray-800 text-gray-200 text-sm p-3 rounded border border-gray-700 focus:border-blue-500 outline-none resize-none h-32 font-mono">4 5
+1 2 100
+1 3 100
+2 3 1
+2 4 100
+3 4 100</textarea>
+            </div>
+            
+            <div class="flex items-center gap-3">
+                <button id="btn-build" class="bg-blue-600 hover:bg-blue-500 text-white px-5 py-2 rounded shadow transition font-medium">Build & Reset</button>
+                <div class="flex gap-2 ml-auto">
+                    <button id="btn-prev" class="bg-gray-700 hover:bg-gray-600 text-white px-4 py-2 rounded shadow transition disabled:opacity-50" disabled>&#8592; Back</button>
+                    <button id="btn-next" class="bg-gray-700 hover:bg-gray-600 text-white px-4 py-2 rounded shadow transition disabled:opacity-50" disabled>Forward &#8594;</button>
+                </div>
+            </div>
+
+            <div class="bg-gray-800 border border-gray-700 rounded p-3 text-sm flex flex-col gap-1">
+                <span class="text-gray-400 text-xs font-bold uppercase">Current Step: <span id="step-counter" class="text-blue-400">0/0</span></span>
+                <span id="step-description" class="font-mono text-green-400">Awaiting compilation...</span>
+            </div>
+
+            <div id="mynetwork" class="flex-1 bg-gray-950 rounded-lg border border-gray-800 shadow-inner overflow-hidden relative"></div>
+        </div>
+
+        <div class="w-1/2 flex flex-col bg-gray-950">
+            <div class="h-1/2 flex flex-col">
+                <div class="p-3 bg-gray-900 border-b border-gray-800 text-xs font-semibold text-gray-400 uppercase tracking-wider">
+                    Source Code Tracker
+                </div>
+                <div class="p-4 overflow-y-auto flex-1 font-mono text-sm leading-relaxed whitespace-pre" id="code-panel"></div>
+            </div>
+            
+            <div class="h-1/2 flex flex-col border-t border-gray-800">
+                <div class="p-3 bg-gray-900 border-b border-gray-800 text-xs font-semibold text-gray-400 uppercase tracking-wider">
+                    Data Structures (level, ptr, graph)
+                </div>
+                <div class="p-4 overflow-y-auto flex-1 font-mono text-sm" id="data-panel"></div>
+            </div>
+        </div>
+    </main>
+
+    <script>
+        // Exact C++ Logic
+        const cppCode = `bool bfs(vector<vector<pair<ll,ll>>>& graph, vector<ll>& level) {
+    ll n = graph.size();
+    fill(level.begin(), level.end(), -1);
+
+    level[0] = 0;
+    queue<ll> q; q.push(0);
+
+    while (q.size()) {
+        ll node = q.front(); q.pop();
+
+        for (auto [child, left]: graph[node]) {
+            if (left <= 0) continue;
+            if (level[child] != -1) continue;
+
+            level[child] = level[node]+1;
+            q.push(child);
+        }
+    }
+
+    return level[n-1] >= 0;
+}
+
+ll dfs(ll source, ll end, ll curr_flow, vector<vector<pair<ll,ll>>>& graph, vector<ll>& level, vector<ll>& ptr) {
+    if (source == end) return curr_flow;
+    if (curr_flow == 0) return 0;
+
+    for (ll& i = ptr[source]; i < (ll)graph[source].size(); i++) {
+        auto& [child, left] = graph[source][i];
+
+        if (level[child] != level[source] + 1) continue;
+        if (left <= 0) continue;
+
+        ll flow = dfs(child, end, min(curr_flow, left), graph, level, ptr);
+
+        if (flow > 0) {
+            left -= flow;
+            for (auto& rev_edge : graph[child]) {
+                if (rev_edge.first == source) {
+                    rev_edge.second += flow;
+                    break;
+                }
+            }
+            return flow;
+        }
+    }
+
+    return 0;
+}
+
+void solve(ll test_case) {
+    // Graph built from input...
+    ll max_flow = 0;
+    vector<ll> level(n, -1);
+
+    while(bfs(graph, level)) {
+        vector<ll> ptr(n, 0);
+        while (true) {
+            ll flow = dfs(0, n-1, LLONG_MAX, graph, level, ptr);
+            if (flow == 0) break;
+            max_flow += flow;
+        }
+    };
+
+    cout << max_flow << endl;
+}`;
+
+        // Initialize Code Panel
+        const codeLines = cppCode.split('\n');
+        const codePanel = document.getElementById('code-panel');
+        codeLines.forEach((line, idx) => {
+            const div = document.createElement('div');
+            div.id = `line-${idx}`;
+            div.className = 'code-line text-gray-300';
+            let htmlLine = line
+                .replace(/ll /g, '<span class="text-blue-400">ll </span>')
+                .replace(/auto /g, '<span class="text-blue-400">auto </span>')
+                .replace(/bool /g, '<span class="text-blue-400">bool </span>')
+                .replace(/void /g, '<span class="text-blue-400">void </span>')
+                .replace(/return /g, '<span class="text-purple-400">return </span>')
+                .replace(/continue;/g, '<span class="text-purple-400">continue;</span>')
+                .replace(/break;/g, '<span class="text-purple-400">break;</span>')
+                .replace(/if /g, '<span class="text-pink-400">if </span>')
+                .replace(/while /g, '<span class="text-pink-400">while </span>')
+                .replace(/for /g, '<span class="text-pink-400">for </span>');
+            
+            div.innerHTML = `${String(idx + 1).padStart(2, ' ')} | ${htmlLine || ' '}`;
+            codePanel.appendChild(div);
+        });
+
+        // Vis.js Global Datasets
+        let nodesDataset = new vis.DataSet();
+        let edgesDataset = new vis.DataSet();
+        let network = null;
+        let traces = [];
+        let currentStep = 0;
+
+        // UI Elements
+        const btnBuild = document.getElementById('btn-build');
+        const btnPrev = document.getElementById('btn-prev');
+        const btnNext = document.getElementById('btn-next');
+        const stepDesc = document.getElementById('step-description');
+        const stepCounter = document.getElementById('step-counter');
+
+        function initNetwork() {
+            const container = document.getElementById('mynetwork');
+            const data = { nodes: nodesDataset, edges: edgesDataset };
+            const options = {
+                nodes: {
+                    shape: 'circle',
+                    font: { color: '#ffffff', face: 'monospace' },
+                    borderWidth: 2,
+                    shadow: true
+                },
+                edges: {
+                    font: { align: 'top', color: '#a1a1aa', strokeWidth: 0, face: 'monospace' },
+                    arrows: { to: { enabled: true, scaleFactor: 0.8 } },
+                    smooth: { type: 'dynamic' }
+                },
+                physics: {
+                    enabled: true,
+                    barnesHut: { gravitationalConstant: -2000, springConstant: 0.04, springLength: 150 }
+                }
+            };
+            
+            if(network) network.destroy();
+            network = new vis.Network(container, data, options);
+
+            // Freeze the physics engine once it settles into place
+            network.on("stabilizationIterationsDone", function () {
+                network.setOptions({ physics: false });
+            });
+        }
+
+        // Logic Tracing Simulation
+        function simulateAlgorithm(n, inputEdges) {
+            traces = [];
+            let graph = Array.from({length: n}, () => []);
+            
+            for(let {u, v, w} of inputEdges) {
+                let forwardIdx = graph[u].length;
+                let backwardIdx = graph[v].length;
+                graph[u].push({to: v, left: w, rev: backwardIdx, isBack: false, u: u});
+                graph[v].push({to: u, left: 0, rev: forwardIdx, isBack: true, u: v});
+            }
+
+            let level = new Array(n).fill(-1);
+            let activePtr = null; // Global reference for ptr state capturing
+
+            function addTrace(lineIdx, desc, hlNodes = [], hlEdges = []) {
+                let stateEdges = [];
+                for(let u=0; u<n; u++) {
+                    for(let edge of graph[u]) {
+                        stateEdges.push({u: edge.u, v: edge.to, left: edge.left, isBack: edge.isBack});
+                    }
+                }
+                traces.push({ 
+                    line: lineIdx, 
+                    desc, 
+                    edges: stateEdges, 
+                    level: [...level], 
+                    ptr: activePtr ? [...activePtr] : null,
+                    hlNodes, 
+                    hlEdges 
+                });
+            }
+
+            function bfs() {
+                level.fill(-1);
+                activePtr = null; // ptr is uninitialized during BFS
+                addTrace(2, "BFS: fill(level.begin(), level.end(), -1)", [], []);
+                
+                level[0] = 0;
+                let q = [0];
+                addTrace(5, "BFS: level[0] = 0; queue push(0)", [0], []);
+
+                while(q.length > 0) {
+                    addTrace(7, "BFS: while (q.size())", [], []);
+                    let node = q.shift();
+                    addTrace(8, `BFS: node = q.front(); Pop node ${node+1}`, [node], []);
+
+                    for(let edge of graph[node]) {
+                        let child = edge.to;
+                        let left = edge.left;
+                        
+                        addTrace(10, `BFS: checking ${node+1} to ${child+1}`, [node, child], [{u: node, v: child}]);
+                        
+                        if(left <= 0) {
+                            addTrace(11, `BFS: if (left <= 0) continue;`, [node, child], [{u: node, v: child}]);
+                            continue;
+                        }
+                        if(level[child] !== -1) {
+                            addTrace(12, `BFS: if (level[child] != -1) continue;`, [node, child], [{u: node, v: child}]);
+                            continue;
+                        }
+
+                        level[child] = level[node] + 1;
+                        q.push(child);
+                        addTrace(14, `BFS: level[child] = level[node]+1; q.push(${child+1})`, [node, child], [{u: node, v: child}]);
+                    }
+                }
+                
+                addTrace(19, `BFS: return level[n-1] >= 0; (Level of sink is ${level[n-1]})`, [n-1], []);
+                return level[n-1] >= 0;
+            }
+
+            function dfs(source, end, curr_flow, ptr) {
+                addTrace(22, `DFS: at source ${source+1}, curr_flow ${curr_flow === Infinity ? 'INF' : curr_flow}`, [source], []);
+                
+                if (source === end) {
+                    addTrace(23, `DFS: Reached sink! return ${curr_flow}`, [source], []);
+                    return curr_flow;
+                }
+                if (curr_flow === 0) return 0;
+
+                for (let i = ptr[source]; i < graph[source].length; i++) {
+                    ptr[source] = i; 
+                    let edge = graph[source][i];
+                    let child = edge.to;
+                    let left = edge.left;
+
+                    addTrace(27, `DFS: Inspecting ${source+1}->${child+1}`, [source, child], [{u: source, v: child}]);
+
+                    if (level[child] !== level[source] + 1) {
+                         addTrace(29, `DFS: level condition failed. continue;`, [source, child], []);
+                         continue;
+                    }
+                    if (left <= 0) {
+                        addTrace(30, `DFS: left <= 0 condition failed. continue;`, [source, child], []);
+                        continue;
+                    }
+
+                    addTrace(32, `DFS: Recursing into child ${child+1}`, [source, child], [{u: source, v: child}]);
+                    let flow = dfs(child, end, Math.min(curr_flow, left), ptr);
+
+                    if (flow > 0) {
+                        addTrace(34, `DFS: flow found = ${flow}`, [source, child], [{u: source, v: child}]);
+                        
+                        edge.left -= flow;
+                        graph[child][edge.rev].left += flow;
+                        
+                        addTrace(38, `DFS: Updating residual capacities`, [source, child], [{u: source, v: child}]);
+                        return flow;
+                    }
+                }
+                addTrace(45, `DFS: No flow found from ${source+1}. return 0;`, [source], []);
+                return 0;
+            }
+
+            let max_flow = 0;
+            addTrace(50, `SOLVE: Initialize max_flow = 0, level array`, [], []);
+
+            while(true) {
+                addTrace(53, `SOLVE: while(bfs(graph, level))`, [], []);
+                if(!bfs()) break;
+
+                let ptr = new Array(n).fill(0);
+                activePtr = ptr; // Expose to state tracker
+                addTrace(54, `SOLVE: vector<ll> ptr(n, 0); BFS found a path. Starting DFS loop.`, [], []);
+                
+                while (true) {
+                    addTrace(55, `SOLVE: while(true) DFS search`, [], []);
+                    let flow = dfs(0, n-1, Infinity, ptr);
+                    
+                    addTrace(57, `SOLVE: if (flow == 0) break; (Flow returned: ${flow})`, [], []);
+                    if (flow === 0) break;
+                    
+                    max_flow += flow;
+                    addTrace(58, `SOLVE: max_flow += flow; (Current Max Flow: ${max_flow})`, [], []);
+                }
+            }
+            
+            activePtr = null;
+            addTrace(62, `SOLVE: Algorithm complete. Max Flow is ${max_flow}`, [n-1], []);
+        }
+
+        // Apply dataset updates and render tracked structures
+        function renderStep(index) {
+            if(!traces || traces.length === 0) return;
+            const state = traces[index];
+            
+            // Highlight Code
+            document.querySelectorAll('.code-line').forEach(el => el.classList.remove('highlight'));
+            const activeLine = document.getElementById(`line-${state.line}`);
+            if(activeLine) {
+                activeLine.classList.add('highlight');
+                activeLine.scrollIntoView({ behavior: 'smooth', block: 'center' });
+            }
+
+            // Update Descriptions
+            stepDesc.textContent = state.desc;
+            stepCounter.textContent = `${index + 1}/${traces.length}`;
+
+            // Update Nodes via Dataset
+            let nodesData = [];
+            for(let i=0; i<state.level.length; i++) {
+                let lvl = state.level[i];
+                let isHl = state.hlNodes.includes(i);
+                
+                // FIXED: Using standard string concatenation instead of nested template literals 
+                // to avoid JS syntax errors when escaping in Markdown
+                nodesData.push({
+                    id: i,
+                    label: String(i + 1) + (lvl !== -1 ? '\nL:' + lvl : ''),
+                    color: {
+                        background: isHl ? '#f59e0b' : '#1e3a8a',
+                        border: isHl ? '#fbbf24' : '#3b82f6'
+                    }
+                });
+            }
+            nodesDataset.update(nodesData);
+
+            // Update Edges via Dataset
+            let edgesData = [];
+            state.edges.forEach((edge, eIdx) => {
+                let isHl = state.hlEdges.some(e => e.u === edge.u && e.v === edge.v);
+                edgesData.push({
+                    id: `e-${eIdx}`,
+                    from: edge.u,
+                    to: edge.v,
+                    label: String(edge.left),
+                    dashes: edge.isBack,
+                    color: isHl ? '#ef4444' : (edge.isBack ? '#4b5563' : '#3b82f6'),
+                    width: isHl ? 3 : (edge.isBack ? 1 : 2),
+                    hidden: edge.isBack && edge.left === 0
+                });
+            });
+            edgesDataset.update(edgesData);
+            
+            // Update Data Structures Panel
+            const dataPanel = document.getElementById('data-panel');
+            let dataHtml = '';
+
+            // 1. Level Array
+            dataHtml += `<div class="mb-4">`;
+            dataHtml += `<div class="text-blue-400 font-bold mb-2">vector&lt;ll&gt; level:</div>`;
+            dataHtml += `<div class="flex flex-wrap gap-2">`;
+            state.level.forEach((val, i) => {
+                dataHtml += `<span class="bg-gray-800 px-2 py-1 rounded border border-gray-700">L[<span class="text-gray-400">${i+1}</span>]=<span class="${val === -1 ? 'text-red-400' : 'text-green-400'} font-bold">${val}</span></span>`;
+            });
+            dataHtml += `</div></div>`;
+
+            // 2. Ptr Array
+            dataHtml += `<div class="mb-4">`;
+            dataHtml += `<div class="text-pink-400 font-bold mb-2">vector&lt;ll&gt; ptr:</div>`;
+            if (state.ptr) {
+                dataHtml += `<div class="flex flex-wrap gap-2">`;
+                state.ptr.forEach((val, i) => {
+                    dataHtml += `<span class="bg-gray-800 px-2 py-1 rounded border border-gray-700">P[<span class="text-gray-400">${i+1}</span>]=<span class="text-yellow-400 font-bold">${val}</span></span>`;
+                });
+                dataHtml += `</div>`;
+            } else {
+                dataHtml += `<div class="text-gray-500 italic text-xs">Uninitialized (Not currently in DFS phase)</div>`;
+            }
+            dataHtml += `</div>`;
+
+            // 3. Graph Adjacency List
+            dataHtml += `<div class="mb-2">`;
+            dataHtml += `<div class="text-purple-400 font-bold mb-2">vector&lt;vector&lt;pair&lt;ll,ll&gt;&gt;&gt; graph:</div>`;
+            dataHtml += `<div class="flex flex-col gap-1 text-xs">`;
+            
+            let adj = {};
+            for(let i=0; i<state.level.length; i++) adj[i] = [];
+            state.edges.forEach(e => {
+                let capacityDisplay = e.left === 0 ? `<span class="text-gray-500">${e.left}</span>` : `<span class="text-green-400">${e.left}</span>`;
+                adj[e.u].push(`{to: ${e.v+1}, cap: ${capacityDisplay}}`);
+            });
+
+            for(let i=0; i<state.level.length; i++) {
+                dataHtml += `<div class="bg-gray-800 px-2 py-1.5 rounded border border-gray-700"><span class="text-gray-400 mr-2">[Node ${i+1}]:</span> ${adj[i].length > 0 ? adj[i].join(', ') : '<span class="text-gray-500 italic">empty</span>'}</div>`;
+            }
+            dataHtml += `</div></div>`;
+
+            dataPanel.innerHTML = dataHtml;
+
+            // Button States
+            btnPrev.disabled = index === 0;
+            btnNext.disabled = index === traces.length - 1;
+        }
+
+        // Event Listeners
+        btnBuild.addEventListener('click', () => {
+            const inputText = document.getElementById('cp-input').value.trim();
+            const lines = inputText.split('\n').map(l => l.trim().split(/\s+/).map(Number)).filter(l => l.length > 0);
+            
+            if(lines.length < 1) {
+                alert("Invalid Input!"); return;
+            }
+
+            const [n, m] = lines[0];
+            let edges = [];
+            for(let i=1; i<=m; i++) {
+                if(!lines[i] || lines[i].length < 3) continue;
+                let [u, v, w] = lines[i];
+                edges.push({u: u-1, v: v-1, w: w}); // Convert 1-based to 0-based
+            }
+
+            simulateAlgorithm(n, edges);
+            
+            // Reinitialize empty datasets
+            nodesDataset.clear();
+            edgesDataset.clear();
+
+            // Populate initial skeleton so physics can align them
+            if(traces.length > 0) {
+                let initialNodes = [];
+                for(let i=0; i<n; i++) initialNodes.push({id: i, label: String(i+1)});
+                nodesDataset.add(initialNodes);
+
+                let initialEdges = [];
+                traces[0].edges.forEach((edge, eIdx) => {
+                    initialEdges.push({
+                        id: `e-${eIdx}`,
+                        from: edge.u,
+                        to: edge.v,
+                        label: String(edge.left),
+                        hidden: edge.isBack && edge.left === 0
+                    });
+                });
+                edgesDataset.add(initialEdges);
+            }
+
+            // Fire up the network once
+            initNetwork();
+
+            currentStep = 0;
+            if(traces.length > 0) renderStep(currentStep);
+        });
+
+        btnPrev.addEventListener('click', () => {
+            if(currentStep > 0) {
+                currentStep--;
+                renderStep(currentStep);
+            }
+        });
+
+        btnNext.addEventListener('click', () => {
+            if(currentStep < traces.length - 1) {
+                currentStep++;
+                renderStep(currentStep);
+            }
+        });
+
+        // Keybinds for arrows
+        document.addEventListener('keydown', (e) => {
+            if(e.key === 'ArrowRight' && !btnNext.disabled) btnNext.click();
+            if(e.key === 'ArrowLeft' && !btnPrev.disabled) btnPrev.click();
+        });
+
+        // Auto Build on Load
+        btnBuild.click();
+
+    </script>
+</body>
+</html>
